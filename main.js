@@ -2,6 +2,7 @@ import './style.css';
 import { gradePass, makeLandscape, makeBridge, makeMonster, makeTraps, drawIcon, regionName, showGlobe, hologram, holoTime, playFilm, makeTree, makeRock, makePillar, lumpy } from './extras.js';
 import { createPartner } from './partner.js';
 import { settings, onSettings, openSettings } from './settings.js';
+import { sound } from './audio.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -1035,7 +1036,7 @@ let audio = null;
 let sfxBus = null;
 
 function applyAudio() {
-  if (sfxBus) sfxBus.gain.value = settings.muted ? 0 : settings.sfx;
+  // volumes are handled in audio.js
 }
 
 function chime(base) {
@@ -1063,7 +1064,7 @@ function flashColor(color) {
 function complete(message) {
   showMessage(message);
   flashColor('#a9f8ff');
-  chime(440);
+  sound.sfx('objective');
   shake = 0.35;
   burst(fxGold, V(spirit.position.x, 2, spirit.position.z), 260, 9);
   for (let n = 0; n < 160; n++) {
@@ -1077,6 +1078,7 @@ function complete(message) {
     releaseMouse();
     updateHud();
     showGlobe($('endScreen'), 3);
+    sound.sfx('unlock');
     setTimeout(() => $('endScreen').classList.remove('hidden'), 3500);
     return;
   }
@@ -1087,6 +1089,7 @@ function complete(message) {
     state = 'level';
     $('levelDone').textContent = `LEVEL ${level + 1} COMPLETE`;
     $('levelNext').textContent = `Next: ${regionName(level + 1)}. Less time, more danger.`;
+    sound.sfx('unlock');
     showGlobe($('levelScreen'), level + 1);
     $('levelScreen').classList.remove('hidden');
     releaseMouse();
@@ -1156,6 +1159,7 @@ function updateStats() {
 function hurt(text) {
   if (safeTime > 0 || state !== 'playing') return;
   hearts -= 1;
+  sound.sfx('hurt');
   safeTime = 2;
   shake = 0.6;
   flashColor('#ff2448');
@@ -1166,6 +1170,7 @@ function hurt(text) {
 
 function gameOver(reason) {
   state = 'over';
+  sound.sfx('gameover');
   $('overReason').textContent = reason;
   $('overScreen').classList.remove('hidden');
   releaseMouse();
@@ -1184,6 +1189,8 @@ function updateEnemies(dt, time) {
 
     const away = Math.hypot(spirit.position.x - pos.x, spirit.position.z - pos.z);
     const chasing = away < 11;
+    if (chasing && !enemy.aggro) sound.sfx('detect', away);
+    enemy.aggro = chasing;
     const goalX = chasing ? spirit.position.x : enemy.home.x + Math.cos(time * 0.5 + i) * 3;
     const goalZ = chasing ? spirit.position.z : enemy.home.z + Math.sin(time * 0.5 + i) * 3;
     const dx = goalX - pos.x;
@@ -1203,6 +1210,7 @@ function updateEnemies(dt, time) {
       flashColor('#ff2448');
       shake = 0.6;
       burst(fxRed, V(spirit.position.x, 1.2, spirit.position.z), 200, 7);
+      sound.sfx('hurt');
       showMessage('The shadow touched you! Run, or press E to stun it.');
       updateStats();
       if (hearts <= 0) gameOver('The shadows took your light.');
@@ -1220,6 +1228,7 @@ function stunEnemies() {
     enemy.group.position.x += (dx / d) * 2.5;
     enemy.group.position.z += (dz / d) * 2.5;
     enemy.stun = 4;
+    sound.sfx('stun');
     burst(fxRed, enemy.group.position, 90, 6);
     hit = true;
   });
@@ -1279,7 +1288,7 @@ function pulse() {
   pulseTime = 0;
   ring.position.set(spirit.position.x, 0.08, spirit.position.z);
   wave.position.set(spirit.position.x, 1, spirit.position.z);
-  chime(260);
+  sound.sfx('pulse');
   shake = 0.18;
   burst(fxBlue, V(spirit.position.x, 1, spirit.position.z), 220, 8, 3);
   for (let n = 0; n < 90; n++) {
@@ -1293,11 +1302,13 @@ function pulse() {
 
   if (current === 1 && near(firstFlower.group.position, 3.5)) {
     wake(firstFlower);
+    sound.sfx('flower');
     complete('A small beginning... the flower remembers!');
   } else if (current === 2) {
     const stone = stones.find((s) => !s.awake && near(s.group.position, 3.5));
     if (!stone) return say('Move closer to a sleeping stone.');
     stone.awake = true;
+    sound.sfx('stone');
     stone.rune.material.color.set(0x8ff5ff);
     stone.rune.material.emissive.set(0x35dfff);
     stone.rune.material.emissiveIntensity = 2.5;
@@ -1305,14 +1316,17 @@ function pulse() {
     if (left) return showMessage(`The stone wakes. ${left} more to find.`);
     bridgeOpen = true;
     planks.forEach((p) => { p.visible = true; });
+    sound.sfx('bridge');
     complete('The bridge remembers its shape!');
   } else if (current === 3 && near(spring.position, 3.8)) {
     waterOn = true;
+    sound.sfx('water');
     complete('Water flows again!');
   } else if (current === 4) {
     const bud = buds.find((b) => !b.awake && near(b.group.position, 3.5));
     if (!bud) return say('Move closer to a sleeping flower.');
     wake(bud);
+    sound.sfx('flower');
     const left = buds.filter((b) => !b.awake).length;
     if (left) return showMessage(`A flower opens. ${left} more to wake.`);
     butterfliesOn = true;
@@ -1320,6 +1334,7 @@ function pulse() {
     complete('The butterflies have returned!');
   } else if (current === 5 && near(heartTree.position, 4.5)) {
     heartPower += 1;
+    sound.sfx('heart');
     heart.material.color.set(0x9fffe0);
     heart.material.emissive.set(0x3cffc0);
     heart.material.emissiveIntensity = heartPower;
@@ -1525,13 +1540,14 @@ function pulseEndless(say) {
   burst(fxGold, V(bud.group.position.x, 1.5, bud.group.position.z), 200, 8);
   const left = buds.filter((b) => !b.awake).length;
   endless.world.growth = 0.15 + 0.85 * (1 - left / buds.length);
-  chime(440);
+  sound.sfx('flower');
   if (left) return showMessage(`The island grows. ${left} more to wake.`);
   flashColor('#fff3c4');
   shake = 0.4;
   state = 'level';
   $('levelDone').textContent = `LEVEL ${level + 1} COMPLETE`;
   $('levelNext').textContent = 'A bigger world is waiting, with less time.';
+  sound.sfx('unlock');
   showGlobe($('levelScreen'), level + 1);
   $('levelScreen').classList.remove('hidden');
   releaseMouse();
@@ -1658,7 +1674,10 @@ window.addEventListener('keydown', (event) => {
   keys[keyCode(event)] = true;
   if (event.code === 'Space') {
     event.preventDefault();
-    if (jumpHeight === 0) jumpSpeed = 6;
+    if (jumpHeight === 0) {
+      jumpSpeed = 6;
+      sound.sfx('jump');
+    }
   }
   if (event.code === 'KeyE' && !event.repeat) pulse();
   if (event.code === 'KeyR' && !event.repeat) toggleRun();
@@ -1703,14 +1722,9 @@ function reload(retryLevel) {
 }
 
 function startAudio() {
-  const Audio = window.AudioContext || window.webkitAudioContext;
-  if (Audio && !audio) {
-    audio = new Audio();
-    sfxBus = audio.createGain();
-    sfxBus.connect(audio.destination);
-    applyAudio();
-  }
-  if (audio && audio.state === 'suspended') audio.resume();
+  sound.start();
+  audio = sound.ctx;
+  sfxBus = sound.sfxBus;
 }
 
 onClick('startButton', () => {
@@ -1895,7 +1909,10 @@ function updatePlayer(dt, time) {
   if (jumpHeight !== 0 || jumpSpeed !== 0 || !solid) {
     jumpSpeed -= 15 * dt;
     const next = jumpHeight + jumpSpeed * dt;
-    if (solid && jumpHeight >= 0 && next <= 0) jumpHeight = jumpSpeed = 0;
+    if (solid && jumpHeight >= 0 && next <= 0) {
+      if (jumpSpeed < -4) sound.sfx('land');
+      jumpHeight = jumpSpeed = 0;
+    }
     else jumpHeight = Math.max(next, -30);
   }
   if (jumpHeight < -9 && state === 'playing') {
@@ -2059,8 +2076,8 @@ const partner = createPartner({
   yaw: () => yaw,
   ground, blocked, solidAt,
   say: (text) => showMessage(text),
-  cast: () => { pulseTime = 0; },
-  onHit: () => { shake = 0.4; flashColor('#ffffff'); },
+  cast: () => { pulseTime = 0; sound.sfx('bolt'); },
+  onHit: () => { shake = 0.4; flashColor('#ffffff'); sound.sfx('hit'); },
   stun: (enemy) => { enemy.stun = 4; burst(fxRed, enemy.group.position, 90, 6); },
   push: (dx, dz) => {
     if (!blocked(spirit.position.x + dx, spirit.position.z)) spirit.position.x += dx;
@@ -2134,16 +2151,44 @@ else if (retry === 0) {
 camera.position.set(0, 4.5, 14);
 if (retry > 0) endIntro();
 
+// Tells the audio engine what is happening so music and ambience can follow the game
+function audioTick(dt) {
+  let nearest = 99;
+  let chasing = 0;
+  enemies.forEach((enemy) => {
+    if (!enemy.group.visible) return;
+    const d = Math.hypot(spirit.position.x - enemy.group.position.x, spirit.position.z - enemy.group.position.z);
+    nearest = Math.min(nearest, d);
+    if (d < 11 && enemy.stun <= 0) chasing += 1;
+  });
+  const themeIndex = endless ? Math.max(themes.indexOf(endless.world.theme), 0) : -1;
+  const springDistance = Math.hypot(spirit.position.x - spring.position.x, spirit.position.z - spring.position.z);
+  const clamp01 = (v) => THREE.MathUtils.clamp(v, 0, 1);
+  sound.update(dt, {
+    state,
+    theme: endless ? 3 + themeIndex : Math.min(level, 2),
+    life,
+    chasing: state === 'playing' ? chasing : 0,
+    nearest,
+    wind: 0.25 + (1 - life) * 0.25 + (themeIndex === 3 ? 0.35 : 0),
+    water: endless ? (themeIndex === 0 ? 0.25 : 0) : waterOn ? clamp01(1 - springDistance / 45) : 0,
+    leaves: life
+  });
+}
+
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
   if (state === 'paused') {
+    audioTick(dt);
     composer.render();
     return;
   }
   time += dt;
 
   const { moving, running } = updatePlayer(dt, time);
+  audioTick(dt);
+  sound.footsteps(dt, state === 'playing' && moving && jumpHeight === 0, running);
   partner.update(dt, time);
 
   if (state === 'playing') {

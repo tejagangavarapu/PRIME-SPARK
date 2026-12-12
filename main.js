@@ -1621,8 +1621,11 @@ let jumpSpeed = 0;
 let freeMouse = false;
 const mouseLocked = () => document.pointerLockElement === renderer.domElement;
 
+const isPhone = matchMedia('(pointer: coarse)').matches;
+
 function lockMouse() {
   freeMouse = false;
+  if (isPhone) return; // phones look by dragging
   const request = renderer.domElement.requestPointerLock?.();
   request?.catch?.(() => {}); // browser may refuse; clicking the game tries again
 }
@@ -1697,11 +1700,13 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
   if (event.pointerType === 'touch') { lookId = event.pointerId; touchPrev = { x: event.clientX, y: event.clientY }; }
   if (state !== 'playing') return;
   if (mouseLocked()) pulse();
-  else lockMouse();
+  else if (event.pointerType !== 'touch') lockMouse();
 });
-window.addEventListener('pointerup', (event) => {
+const endLook = (event) => {
   if (event.pointerType !== 'touch' || event.pointerId === lookId) dragging = false;
-});
+};
+window.addEventListener('pointerup', endLook);
+window.addEventListener('pointercancel', endLook);
 document.addEventListener('pointerlockchange', () => {
   if (!mouseLocked() && !freeMouse && state === 'playing') pause();
 });
@@ -1716,7 +1721,7 @@ window.addEventListener('pointermove', (event) => {
   if (state !== 'playing' || !(mouseLocked() || dragging)) return;
   const sens = settings.camSens * (event.pointerType === 'touch' ? settings.touchSens : settings.mouseSens);
   yaw -= moveX * 0.003 * sens;
-  pitch = THREE.MathUtils.clamp(pitch + moveY * 0.0025 * sens * (settings.invertY ? -1 : 1), 0.1, 1.1);
+  pitch = THREE.MathUtils.clamp(pitch + moveY * 0.0025 * sens * (settings.invertY ? -1 : 1), event.pointerType === 'touch' ? -0.6 : 0.1, event.pointerType === 'touch' ? 1.4 : 1.1);
 });
 window.addEventListener('wheel', (event) => {
   zoom = THREE.MathUtils.clamp(zoom + event.deltaY * 0.01, 5, 16);
@@ -1952,11 +1957,13 @@ function updateCamera(dt, time) {
   const focus = finished ? V(0, 3, -12) : V(spirit.position.x, 1.4 + jumpHeight * 0.4, spirit.position.z);
   const blend = 1 - Math.exp(-dt * (finished ? 1.2 : 30 - 26 * settings.smoothing));
 
+  const orbit = Math.max(tilt, 0.1); // the camera never goes under the ground
   cameraGoal.set(
-    focus.x + Math.sin(yaw) * Math.cos(tilt) * distance,
-    focus.y + Math.sin(tilt) * distance,
-    focus.z + Math.cos(yaw) * Math.cos(tilt) * distance
+    focus.x + Math.sin(yaw) * Math.cos(orbit) * distance,
+    focus.y + Math.sin(orbit) * distance,
+    focus.z + Math.cos(yaw) * Math.cos(orbit) * distance
   );
+  focus.y += (orbit - tilt) * distance; // looking up: aim above the player
   camera.position.lerp(cameraGoal, blend);
   lookAt.lerp(focus, blend);
   camera.lookAt(lookAt);

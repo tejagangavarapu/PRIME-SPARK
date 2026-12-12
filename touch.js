@@ -73,9 +73,39 @@ export function setupTouch() {
   button('MAP', 'left:14px;top:14px', 48, 'KeyM', 'm');
   button('II', 'left:70px;top:14px', 48, 'Escape', 'Escape');
 
+  // Full screen button, shown on menus and while playing
+  const root = document.documentElement;
+  const request = root.requestFullscreen || root.webkitRequestFullscreen;
+  const isFull = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const goFull = () => {
+    if (!request || isFull()) return;
+    Promise.resolve(request.call(root)).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+  };
+  const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (!installed) {
+    const full = document.createElement('button');
+    full.id = 'fullButton';
+    full.textContent = 'FULL SCREEN';
+    full.style.cssText = 'position:fixed;left:126px;top:20px;z-index:60;padding:10px 14px;border-radius:30px;border:2px solid #8cefffaa;background:#0b3a4dcc;color:#fff;font:800 11px Inter,sans-serif;letter-spacing:1px';
+    full.addEventListener('click', () => {
+      if (!request) return alert('For full screen on iPhone: tap Share, then Add to Home Screen, and open the game from that icon.');
+      if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else goFull();
+    });
+    const label = () => { full.textContent = isFull() ? 'EXIT FULL' : 'FULL SCREEN'; };
+    document.addEventListener('fullscreenchange', label);
+    document.addEventListener('webkitfullscreenchange', label);
+    document.body.appendChild(full);
+  }
+  ['startButton', 'endlessButton'].forEach((b) => document.getElementById(b)?.addEventListener('click', goFull));
+  const meta = document.createElement('meta'); // iPhone: home screen icon opens without the browser bars
+  meta.name = 'apple-mobile-web-app-capable';
+  meta.content = 'yes';
+  document.head.appendChild(meta);
+
   const screens = ['introScreen', 'startScreen', 'pauseScreen', 'levelScreen', 'overScreen', 'endScreen'];
   setInterval(() => {
-    const menu = screens.some((s) => !document.getElementById(s)?.classList.contains('hidden')) || document.querySelector('canvas[style*="50"]');
+    const menu = screens.some((s) => !document.getElementById(s)?.classList.contains('hidden')) || document.querySelector('canvas[style*="z-index: 50"]');
     ui.classList.toggle('on', !menu);
   }, 250);
 }

@@ -1,0 +1,152 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #061522;
+  font-family: 'Inter', sans-serif;
+  user-select: none;
+}
+
+body > canvas { position: fixed; inset: 0; display: block; z-index: 0; cursor: grab; }
+
+#app { position: fixed; inset: 0; z-index: 1; pointer-events: none; color: white; }
+
+.topbar {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  padding: 28px 42px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.brand { font-size: 14px; font-weight: 800; letter-spacing: 5px; }
+.world-label { font-size: 10px; letter-spacing: 3px; color: #a8d9ec; }
+
+.mission { position: absolute; top: 16%; left: 42px; max-width: 320px; text-shadow: 0 2px 20px #00101b; }
+.mission-label { font-size: 10px; letter-spacing: 4px; color: #8cefff; }
+.mission h2 { font-size: clamp(22px, 2.6vw, 32px); line-height: 1.2; margin-top: 12px; font-weight: 600; }
+.mission p { color: #d3e6f2; font-size: 13px; line-height: 1.7; margin-top: 10px; }
+
+#progress { display: flex; gap: 8px; margin-top: 16px; }
+#progress i { width: 24px; height: 4px; border-radius: 4px; background: #ffffff33; }
+#progress i.done { background: #8cefff; box-shadow: 0 0 10px #00cfff; }
+
+.bottom-ui {
+  position: absolute;
+  bottom: 26px; left: 42px; right: 42px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 20px;
+}
+.controls { display: flex; flex-wrap: wrap; gap: 16px; font-size: 11px; font-weight: 700; letter-spacing: 1px; }
+.controls small { color: #9ec0cd; font-size: 9px; font-weight: 500; margin-left: 5px; }
+
+#message { color: #d5faff; font-size: 14px; text-align: right; max-width: 360px; text-shadow: 0 0 12px #00cfff; }
+
+#flash { position: fixed; inset: 0; background: #a9f8ff; opacity: 0; transition: opacity 0.35s; }
+
+.screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+  text-align: center;
+  padding: 24px;
+  background: #04101bb3;
+  pointer-events: auto;
+}
+.screen h1 { font-size: clamp(30px, 5vw, 62px); letter-spacing: 6px; line-height: 1.25; text-shadow: 0 0 30px #35dfff; }
+.screen p { color: #b9e9f7; letter-spacing: 2px; font-size: 14px; }
+.screen button {
+  min-width: 200px;
+  padding: 14px 30px;
+  border: 1px solid #8cefff;
+  border-radius: 40px;
+  background: #0b3a4d99;
+  color: white;
+  font: 700 12px 'Inter', sans-serif;
+  letter-spacing: 3px;
+  cursor: pointer;
+}
+.screen button:hover { background: #1b7894; box-shadow: 0 0 24px #35dfff; }
+.screen.ending { background: linear-gradient(#00000000 20%, #04101bcc); justify-content: flex-end; padding-bottom: 12vh; }
+.screen.hidden { display: none; }
+
+@media (max-width: 700px) {
+  .topbar { padding: 18px; }
+  .world-label { display: none; }
+  .mission { left: 18px; top: 11%; max-width: 250px; }
+  .bottom-ui { left: 18px; right: 18px; bottom: 16px; flex-direction: column; align-items: flex-start; }
+  #message { text-align: left; }
+}
+
+/* Timer, hearts, level */
+.stats { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); text-align: center; text-shadow: 0 2px 12px #000; }
+#levelName { font-size: 10px; letter-spacing: 3px; color: #a8d9ec; }
+#timer { font-size: 36px; font-weight: 800; font-variant-numeric: tabular-nums; }
+#timer.danger { color: #ff5a6e; }
+#hearts { color: #ff6b84; font-size: 22px; letter-spacing: 4px; }
+
+#runButton {
+  position: absolute; right: 42px; bottom: 92px;
+  padding: 12px 22px; border: 1px solid #8cefff; border-radius: 30px;
+  background: #0b3a4dcc; color: white; font: 700 11px 'Inter', sans-serif; letter-spacing: 2px;
+  cursor: pointer; pointer-events: auto;
+}
+#runButton.on { background: #1fa6c9; box-shadow: 0 0 20px #35dfff; }
+
+/* Opening animation */
+#introScreen { position: absolute; inset: 0; pointer-events: auto; }
+#introScreen .bar { position: absolute; top: 0; left: 0; right: 0; height: 12vh; background: #000; }
+#introScreen .bar.bottom { top: auto; bottom: 0; }
+#caption { position: absolute; left: 8%; right: 8%; bottom: 17vh; text-align: center; font-size: clamp(18px, 2.6vw, 30px); text-shadow: 0 2px 16px #000; }
+#skipButton {
+  position: absolute; right: 30px; bottom: 3vh;
+  padding: 9px 18px; border: 1px solid #ffffff66; border-radius: 30px;
+  background: transparent; color: white; font: 600 10px 'Inter', sans-serif; letter-spacing: 2px; cursor: pointer;
+}
+#introScreen.hidden { display: none; }
+.screen.over { background: #1a0410d9; }
+.screen.over h1 { text-shadow: 0 0 30px #ff3355; }
+
+@media (max-width: 700px) {
+  #runButton { right: 18px; bottom: 150px; }
+  .stats { top: 14px; left: auto; right: 16px; transform: none; text-align: right; }
+}
+
+/* Mini map */
+#minimap {
+  position: absolute; top: 70px; right: 42px; width: 190px; height: 190px;
+  border-radius: 50%; border: 1px solid #8cefff88; background: #04101baa;
+}
+#caption.title { bottom: 42vh; font-size: clamp(34px, 7vw, 84px); font-weight: 800; letter-spacing: 8px; text-shadow: 0 0 40px #35dfff; }
+
+@media (max-width: 700px) { #minimap { width: 110px; height: 110px; right: 16px; top: 110px; } }
+
+/* Clean play screen, bigger map, globe */
+.topbar, .mission { display: none; }
+#minimap { top: 20px; right: 20px; width: min(300px, 38vmin); height: min(300px, 38vmin); pointer-events: auto; cursor: pointer; border: 3px solid #c9a75e; }
+.globe { width: min(240px, 30vh); height: min(240px, 30vh); filter: drop-shadow(0 0 24px #e8b45a88); }
+.screen .region { color: #ffd88a; font-size: 18px; font-weight: 700; }
+.screen { overflow-y: auto; justify-content: safe center; }
+.screen.ending { justify-content: safe flex-end; padding-bottom: 5vh; }
+
+#minimap { border-radius: 18px; border: 3px solid #d9c690; box-shadow: 0 8px 30px #000a, inset 0 0 0 2px #00000055; background: #061726; }
+
+
+#partnerButton, #duelButton {
+  position: absolute; right: 42px; padding: 12px 22px; border: 1px solid #ffb36b; border-radius: 30px;
+  background: #4d2a0bcc; color: white; font: 700 11px 'Inter', sans-serif; letter-spacing: 2px; cursor: pointer; pointer-events: auto;
+}
+#partnerButton { bottom: 148px; }
+#duelButton { bottom: 204px; }
+#partnerButton.on, #duelButton.on { background: #c9691f; box-shadow: 0 0 20px #ff8a4a; }
+@media (max-width: 700px) { #partnerButton, #duelButton { right: 18px; } #partnerButton { bottom: 206px; } #duelButton { bottom: 262px; } }

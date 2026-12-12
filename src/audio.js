@@ -52,6 +52,7 @@ let tempoNow = 1;
 let nextTime = 0;
 let step = 0;
 let tension = null;
+let introOn = false;
 
 function note(theme, degree, octave = 0) {
   const n = theme.scale.length;
@@ -371,6 +372,94 @@ const EFFECTS = {
   }
 };
 
+// ---- NEW SOUND PACK: glassy hologram sounds, and a scary set for the shadows ----
+Object.assign(EFFECTS, {
+  ui: () => {
+    tone({ freq: 1250, dur: 0.07, vol: 0.07, attack: 0.003 });
+    tone({ freq: 1870, t: ctx.currentTime + 0.05, dur: 0.1, vol: 0.06, attack: 0.003, send: 0.3 });
+  },
+  jump: () => {
+    tone({ type: 'triangle', freq: 280, to: 760, dur: 0.17, vol: 0.12, attack: 0.004 });
+    noise({ dur: 0.1, vol: 0.05, type: 'highpass', freq: 2500 });
+  },
+  pulse: () => {
+    tone({ freq: 150, to: 55, dur: 0.55, vol: 0.38, attack: 0.004 });
+    noise({ dur: 0.5, vol: 0.12, type: 'bandpass', freq: 400, to: 4500, q: 0.8, attack: 0.05 });
+    [1320, 1760].forEach((f, k) => bell(f, ctx.currentTime + k * 0.06, 0.06, 1.4, sfxBus, 0.6));
+  },
+  hurt: () => {
+    tone({ type: 'sawtooth', freq: 260, to: 50, dur: 0.5, vol: 0.2, attack: 0.003, filter: { freq: 900 } });
+    tone({ freq: 90, to: 35, dur: 0.45, vol: 0.45, attack: 0.003 });
+    noise({ dur: 0.3, vol: 0.3, type: 'lowpass', freq: 1800, to: 200 });
+  },
+  // ONLY when YOU damage a shadow: a crystal crack, a screech and a heavy thump
+  enemyHit: () => {
+    const t = ctx.currentTime;
+    tone({ type: 'sawtooth', freq: 1100, to: 260, dur: 0.38, vol: 0.2, attack: 0.002, filter: { freq: 2600, q: 4 } });
+    tone({ type: 'square', freq: 640, to: 160, dur: 0.22, vol: 0.09, attack: 0.002 });
+    noise({ dur: 0.22, vol: 0.3, type: 'bandpass', freq: 2200, to: 500, q: 0.8 });
+    tone({ freq: 110, to: 38, dur: 0.45, vol: 0.5, attack: 0.002 });
+    [1760, 2349].forEach((f, k) => bell(f, t + k * 0.05, 0.07, 0.9, sfxBus, 0.5));
+  },
+  // a shadow sees you: a dissonant scream
+  detect: (distance = 10) => {
+    const v = clamp(1.25 - distance / 14, 0.3, 1);
+    tone({ type: 'sawtooth', freq: 740, to: 1400, dur: 0.9, vol: 0.13 * v, attack: 0.05, filter: { type: 'bandpass', freq: 1800, q: 5 } });
+    tone({ type: 'sawtooth', freq: 1048, to: 1980, dur: 0.9, vol: 0.09 * v, attack: 0.05, filter: { type: 'bandpass', freq: 2200, q: 5 } });
+    tone({ type: 'sawtooth', freq: 100, to: 42, dur: 1, vol: 0.25 * v, attack: 0.03, filter: { freq: 400, q: 2 } });
+    noise({ dur: 0.7, vol: 0.12 * v, type: 'highpass', freq: 4000, attack: 0.15 });
+  },
+  growl: (distance = 10) => {
+    const v = clamp(1.2 - distance / 18, 0.15, 0.9);
+    tone({ type: 'sawtooth', freq: rnd(55, 80), to: 32, dur: 1.3, vol: 0.2 * v, attack: 0.15, filter: { freq: 300, q: 3 } });
+    noise({ dur: 1, vol: 0.08 * v, type: 'bandpass', freq: 180, to: 90, q: 2, attack: 0.2 });
+  },
+  whisper: (distance = 10) => {
+    const v = clamp(1.1 - distance / 14, 0.15, 0.8);
+    noise({ dur: 1.4, vol: 0.06 * v, type: 'bandpass', freq: rnd(2500, 4500), to: rnd(1500, 3500), q: 6, attack: 0.4 });
+  },
+  beat: () => {
+    const t = ctx.currentTime;
+    [0, 0.15].forEach((d) => tone({ freq: 58, to: 36, t: t + d, dur: 0.26, vol: 0.45, attack: 0.004 }));
+  }
+});
+
+// ---- Opening film soundtrack, timed to the 10 second picture ----
+function startIntro() {
+  if (!ctx) return null;
+  if (ctx.state === 'suspended') ctx.resume();
+  introOn = true;
+  const out = ctx.createGain();
+  out.connect(sfxBus);
+  const t0 = ctx.currentTime + 0.05, at = (s) => t0 + s;
+  const T = (o, s) => tone({ bus: out, t: at(s), ...o });
+  const N = (o, s) => noise({ bus: out, t: at(s), ...o });
+  T({ freq: 55, to: 82, dur: 3.4, vol: 0.3, attack: 1.4 }, 0);
+  [0.4, 0.9, 1.4].forEach((s) => T({ type: 'square', freq: 1400, dur: 0.05, vol: 0.04, attack: 0.003 }, s));
+  N({ dur: 3.2, vol: 0.14, type: 'bandpass', freq: 300, to: 7000, q: 1.2, attack: 2.7 }, 1.2);
+  T({ type: 'sawtooth', freq: 110, to: 880, dur: 3.3, vol: 0.07, attack: 2.8, filter: { freq: 1800 } }, 1.2);
+  [0, 2, 4, 7, 9, 12, 14, 16, 19, 21].forEach((d, k) => bell(midi(69 + d), at(1.6 + k * 0.25), 0.05, 1.6, out, 0.7));
+  T({ freq: 220, to: 440, dur: 1, vol: 0.1, attack: 0.5 }, 2.6);
+  for (let k = 0; k < 40; k++) T({ freq: 900 + k * 35, dur: 0.03, vol: 0.035, attack: 0.002 }, 3.6 + k * 0.05);
+  T({ freq: 70, to: 28, dur: 2.4, vol: 0.55, attack: 0.01 }, 5.6);
+  N({ dur: 1.3, vol: 0.3, type: 'lowpass', freq: 1800, to: 100 }, 5.6);
+  [0, 4, 7, 12].forEach((d) => bell(midi(76 + d), at(5.75), 0.05, 2.6, out, 0.8));
+  for (let k = 0; k < 11; k++) {
+    N({ dur: 0.06, vol: 0.1, type: 'highpass', freq: 2500 }, 6.2 + k * 0.12);
+    T({ type: 'square', freq: 600 + (k % 4) * 200, dur: 0.05, vol: 0.05, attack: 0.002 }, 6.2 + k * 0.12);
+  }
+  [110, 165, 220, 262, 330].forEach((f) => T({ type: 'sawtooth', freq: f, dur: 3.2, vol: 0.05, attack: 0.7, filter: { freq: 900 }, send: 0.7 }, 6.8));
+  [1320, 1760, 1976].forEach((f, k) => bell(f, at(8 + k * 0.15), 0.05, 1.8, out, 0.8));
+  N({ dur: 0.8, vol: 0.15, type: 'bandpass', freq: 300, to: 8000, q: 1, attack: 0.75 }, 9.2);
+  T({ freq: 60, to: 25, dur: 1.6, vol: 0.5, attack: 0.005 }, 9.95);
+  N({ dur: 0.5, vol: 0.3, type: 'lowpass', freq: 3000, to: 200 }, 9.95);
+  return () => {
+    introOn = false;
+    out.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
+    setTimeout(() => out.disconnect(), 800);
+  };
+}
+
 function sfx(name, arg) {
   if (!ctx || ctx.state !== 'running') return;
   const fn = EFFECTS[name];
@@ -529,6 +618,7 @@ let stepTimer = 0;
 let actionHold = 0;
 let beatTimer = 0;
 let growlTimer = 4;
+let whisperTimer = 3;
 let lastLife = 0;
 
 function update(dt, i) {
@@ -545,6 +635,7 @@ function update(dt, i) {
     actionHold = i.chasing > 0 ? 3 : actionHold - dt;
     if (actionHold > 0) next = 'action';
   }
+  if (introOn) next = 'silent'; // the opening film has its own soundtrack
   setMood(next);
 
   const playing = i.state === 'playing';
@@ -571,6 +662,11 @@ function update(dt, i) {
     growlTimer = rnd(5, 10);
     if (i.nearest < 18) sfx('growl', i.nearest);
   }
+  whisperTimer -= dt;
+  if (whisperTimer <= 0) {
+    whisperTimer = rnd(3, 6);
+    if (i.nearest < 14) sfx('whisper', i.nearest);
+  }
 }
 
 function footsteps(dt, walking, running) {
@@ -588,6 +684,7 @@ function footsteps(dt, walking, running) {
 export const sound = {
   start,
   sfx,
+  intro: startIntro,
   update,
   footsteps,
   get ctx() { return ctx; },

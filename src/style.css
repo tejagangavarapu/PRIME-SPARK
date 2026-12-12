@@ -142,11 +142,8 @@ body > canvas { position: fixed; inset: 0; display: block; z-index: 0; cursor: g
 #minimap { border-radius: 18px; border: 3px solid #d9c690; box-shadow: 0 8px 30px #000a, inset 0 0 0 2px #00000055; background: #061726; }
 
 
-#partnerButton, #duelButton {
-  position: absolute; right: 42px; padding: 12px 22px; border: 1px solid #ffb36b; border-radius: 30px;
-  background: #4d2a0bcc; color: white; font: 700 11px 'Inter', sans-serif; letter-spacing: 2px; cursor: pointer; pointer-events: auto;
-}
-#partnerButton { bottom: 148px; }
-#duelButton { bottom: 204px; }
-#partnerButton.on, #duelButton.on { background: #c9691f; box-shadow: 0 0 20px #ff8a4a; }
-@media (max-width: 700px) { #partnerButton, #duelButton { right: 18px; } #partnerButton { bottom: 206px; } #duelButton { bottom: 262px; } }
+#fear { position: fixed; inset: 0; opacity: 0; pointer-events: none; transition: opacity 0.2s;
+  background: radial-gradient(ellipse at center, transparent 40%, #7a0014cc 100%); }
+
+/* Hide the game HUD while a menu is open */
+#app:has(.screen:not(.hidden)) :is(.stats, #minimap, .bottom-ui, #runButton) { display: none; }

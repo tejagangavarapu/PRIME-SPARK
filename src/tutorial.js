@@ -11,7 +11,7 @@ const STEPS = [
   { title: 'Energy pulse', text: isTouch ? 'Tap PULSE.' : 'Press E or click.', extra: ' It wakes flowers and stones, and stuns shadows.', event: 'pulse' },
   { title: 'The map', text: isTouch ? 'Tap MAP.' : 'Press M.', extra: ' The gold star is your goal. Diamonds show flowers, stones and traps.', event: 'map' },
   { title: 'Danger', text: 'Red-eyed shadows chase you. Thorns and fire geysers hurt, a swinging blade guards the bridge, and falling off an island ends the run.' },
-  { title: 'You are ready', text: 'Wake the world, one small spark at a time. Press J any time to bring a friend.' }
+  { title: 'You are ready', text: 'Wake the world, one small spark at a time. Press Esc, then PLAY ONLINE, to team up with friends using a code.' }
 ];
 const HINTS = ['Stuck? Press E near flowers and stones to awaken them.', 'Follow the gold star on the map.', 'Shadows are slower than you. Run, or stun them with a pulse.', 'Jump over thorns and fire geysers.'];
 

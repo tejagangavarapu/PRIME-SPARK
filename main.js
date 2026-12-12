@@ -1108,20 +1108,36 @@ const redEye = new THREE.MeshBasicMaterial({ color: 0xff2440 });
 redEye.color.multiplyScalar(2.5);
 
 const enemies = Array.from({ length: 4 }, () => {
-  const { group, tails } = makeMonster();
+  const group = new THREE.Group();
   group.visible = false;
   scene.add(group);
-  return { group, tails, home: V(), stun: 0 };
+  return { group, tails: [], kind: -1, home: V(), stun: 0 };
 });
+
+function setDesign(enemy, kind) {
+  if (enemy.kind === kind) return;
+  enemy.group.children.slice().forEach((child) => {
+    child.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+    enemy.group.remove(child);
+  });
+  const monster = makeMonster(kind);
+  monster.group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  enemy.group.add(monster.group);
+  enemy.tails = monster.tails;
+  enemy.kind = kind;
+}
+
+// monsters grow with every level
+const monsterSize = () => [1, 1.3, 1.6][level] ?? Math.min(1.7 + (level - 3) * 0.1, 2.3);
 
 // ============================================
 // LEVELS
 // ============================================
 
 const levels = [
-  { name: 'DEAD WORLD', first: 0, time: 150, speed: 2.6, homes: [[-19, -13]] },
-  { name: 'AWAKENING WORLD', first: 2, time: 135, speed: 3.1, homes: [[-19, -15], [21, 6], [4, -46]] },
-  { name: 'LIVING WORLD', first: 5, time: 120, speed: 3.6, homes: [[-21, 0], [21, -6], [12, -21], [-10, 18]] }
+  { name: 'DEAD WORLD', first: 0, time: 150, speed: 3.6, homes: [[-19, -13]] },
+  { name: 'AWAKENING WORLD', first: 2, time: 135, speed: 4.5, homes: [[-19, -15], [21, 6], [4, -46]] },
+  { name: 'LIVING WORLD', first: 5, time: 120, speed: 5.4, homes: [[-21, 0], [21, -6], [12, -21], [-10, 18]] }
 ];
 
 let level = 0;
@@ -1138,6 +1154,7 @@ function setupLevel(index) {
     const home = levels[level].homes[i];
     enemy.group.visible = Boolean(home);
     if (!home) return;
+    setDesign(enemy, level % 5);
     enemy.home.set(home[0], 1, home[1]);
     enemy.group.position.copy(enemy.home);
     enemy.stun = 0;
@@ -1149,12 +1166,25 @@ function setupLevel(index) {
   updateStats();
 }
 
+const STORY_TASKS = ['TOUCH THE LIGHT', 'WAKE THE FLOWER', 'WAKE 3 STONES', 'OPEN THE SPRING', 'WAKE 4 FLOWERS', 'PULSE THE TREE 3 TIMES', 'FIND THE SEED'];
+const TASKS = {
+  wake: { label: 'WAKE FLOWERS', help: (n) => `press E at all ${n} flowers.` },
+  collect: { label: 'COLLECT SPARKS', help: (n) => `walk into all ${n} golden sparks.` },
+  hunt: { label: 'STUN SHADOWS', help: (n) => `stun the shadows ${n} times with E.` },
+  survive: { label: 'SURVIVE', help: () => 'stay alive until the timer ends.' }
+};
+const taskText = () => {
+  if (!endless) return STORY_TASKS[current] || '';
+  const t = TASKS[endless.task];
+  return endless.task === 'survive' ? t.label : `${t.label} ${endless.done}/${endless.need}`;
+};
+
 function updateStats() {
   const seconds = Math.max(Math.ceil(timeLeft), 0);
   $('timer').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   $('timer').classList.toggle('danger', seconds <= 20);
   $('hearts').textContent = '\u2665'.repeat(hearts) + '\u2661'.repeat(3 - hearts);
-  $('levelName').textContent = `LEVEL ${level + 1} \u00b7 ${regionName(level).toUpperCase()}`;
+  $('levelName').textContent = `LEVEL ${level + 1} \u00b7 ${regionName(level).toUpperCase()} \u00b7 ${taskText()}`;
 }
 
 function hurt(text) {
@@ -1184,8 +1214,9 @@ function updateEnemies(dt, time) {
     const pos = enemy.group.position;
     enemy.tails.forEach((tail, j) => { tail.rotation.z = Math.sin(time * 5 + j) * 0.35; });
     enemy.stun -= dt;
-    enemy.group.scale.setScalar(enemy.stun > 0 ? 0.65 : 1 + Math.sin(time * 4 + i) * 0.06);
-    pos.y = 1 + Math.sin(time * 2 + i * 2) * 0.2;
+    const size = monsterSize();
+    enemy.group.scale.setScalar(size * (enemy.stun > 0 ? 0.65 : 1 + Math.sin(time * 4 + i) * 0.06));
+    pos.y = size + Math.sin(time * 2 + i * 2) * 0.2;
     if (state !== 'playing' || enemy.stun > 0) return;
 
     const away = Math.hypot(spirit.position.x - pos.x, spirit.position.z - pos.z);
@@ -1204,7 +1235,7 @@ function updateEnemies(dt, time) {
       enemy.group.rotation.y = Math.atan2(dx, dz);
     }
 
-    if (away < 1.1 && jumpHeight < 0.9 && safeTime <= 0) {
+    if (away < 0.7 + size * 0.4 && jumpHeight < 0.9 && safeTime <= 0) {
       hearts -= 1;
       safeTime = 2.5;
       enemy.stun = 1.5;
@@ -1220,9 +1251,10 @@ function updateEnemies(dt, time) {
 }
 
 function stunEnemies() {
-  let hit = false;
+  let hit = false, fresh = 0;
   enemies.forEach((enemy) => {
     if (!enemy.group.visible || !near(enemy.group.position, 5)) return;
+    if (enemy.stun <= 0) fresh += 1;
     const dx = enemy.group.position.x - spirit.position.x;
     const dz = enemy.group.position.z - spirit.position.z;
     const d = Math.hypot(dx, dz) || 1;
@@ -1233,7 +1265,7 @@ function stunEnemies() {
     burst(fxRed, enemy.group.position, 90, 6);
     hit = true;
   });
-  return hit;
+  return { any: hit, fresh };
 }
 
 // ============================================
@@ -1298,7 +1330,8 @@ function pulse() {
   }
   if (finished) return;
   const hit = stunEnemies();
-  const say = (text) => showMessage(hit ? 'The shadow is stunned!' : text);
+  if (endless?.task === 'hunt' && hit.fresh) return addProgress(hit.fresh);
+  const say = (text) => showMessage(hit.any ? 'The shadow is stunned!' : text);
   if (endless) return pulseEndless(say);
 
   if (current === 1 && near(firstFlower.group.position, 3.5)) {
@@ -1506,22 +1539,48 @@ function buildIsland(number) {
 missions.push({
   title: 'Endless Worlds',
   text: 'Wake every flower on the new island.',
-  targets: () => (endless ? endless.world.buds.filter((b) => !b.awake).map((b) => b.group.position) : [])
+  targets: () => {
+    if (!endless || endless.task === 'survive') return [];
+    if (endless.task === 'hunt') return enemies.filter((e) => e.group.visible).map((e) => e.group.position);
+    return endless.world.buds.filter((b) => !b.awake).map((b) => b.group.position);
+  }
 });
 
 function nextIsland() {
   const number = level - 1; // level index 3 is the first endless island
   const world = buildIsland(number);
-  const speed = Math.min(3.5 + number * 0.12, 5.4);
+  const speed = Math.min(5.8 + number * 0.2, 8);
   const homes = Array.from({ length: Math.min(1 + Math.ceil(number / 2), 4) }, (_, i) => [
     world.x + Math.cos(i * 1.7) * world.r * 0.65,
     world.z + Math.sin(i * 1.7) * world.r * 0.65
   ]);
-  levels[level + 1] = { name: world.theme.name, time: Math.max(60, 115 - number * 5), speed, homes };
-  endless = { world, start: spirit.position.clone() };
+  const task = ['wake', 'collect', 'hunt', 'survive'][(number - 1) % 4]; // a new kind of task each level
+  const need = task === 'hunt' ? 3 + Math.floor(number / 4) : task === 'survive' ? 1 : world.buds.length;
+  const time = task === 'survive' ? Math.min(40 + number * 2, 75) : Math.max(60, 115 - number * 5);
+  levels[level + 1] = { name: world.theme.name, time, speed, homes };
+  clearOrbs();
+  endless = { world, start: spirit.position.clone(), task, need, done: 0 };
   setupLevel(level + 1);
+  makeOrbs();
   updateHud();
-  showMessage(`${world.theme.name}: cross the bridge and wake ${world.buds.length} flowers.`);
+  showMessage(`${world.theme.name}: cross the bridge and ${TASKS[task].help(need)}`);
+}
+
+// golden sparks for the collecting task
+let orbs = [];
+function clearOrbs() {
+  orbs.forEach((orb) => { scene.remove(orb.mesh); orb.mesh.geometry.dispose(); orb.mesh.material.dispose(); });
+  orbs = [];
+}
+function makeOrbs() {
+  clearOrbs();
+  if (endless.task !== 'collect') return;
+  orbs = endless.world.buds.map((bud) => {
+    const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.45), new THREE.MeshStandardMaterial({ color: 0xffd35a, emissive: 0xffaa22, emissiveIntensity: 3 }));
+    mesh.position.set(bud.group.position.x, 1.5, bud.group.position.z);
+    scene.add(mesh);
+    return { mesh, bud };
+  });
 }
 
 function startEndless() {
@@ -1534,15 +1593,22 @@ function startEndless() {
 }
 
 function pulseEndless(say) {
-  const buds = endless.world.buds;
-  const bud = buds.find((b) => !b.awake && near(b.group.position, 4));
+  if (endless.task !== 'wake') return say(TASKS[endless.task].help(endless.need).replace(/^./, (c) => c.toUpperCase()));
+  const bud = endless.world.buds.find((b) => !b.awake && near(b.group.position, 4));
   if (!bud) return say('Follow the stars on your map, then press E.');
   wake(bud);
   burst(fxGold, V(bud.group.position.x, 1.5, bud.group.position.z), 200, 8);
-  const left = buds.filter((b) => !b.awake).length;
-  endless.world.growth = 0.15 + 0.85 * (1 - left / buds.length);
   sound.sfx('flower');
-  if (left) return showMessage(`The island grows. ${left} more to wake.`);
+  addProgress(1);
+}
+
+function addProgress(n) {
+  if (state !== 'playing' || endless.done >= endless.need) return;
+  endless.done = Math.min(endless.done + n, endless.need);
+  endless.world.growth = 0.15 + 0.85 * (endless.done / endless.need);
+  updateStats();
+  const left = endless.need - endless.done;
+  if (left) return showMessage(`The island grows. ${left} more to go.`);
   flashColor('#fff3c4');
   shake = 0.4;
   state = 'level';
@@ -1555,6 +1621,7 @@ function pulseEndless(say) {
 }
 
 function retryEndless() {
+  endless.done = 0;
   endless.world.buds.forEach((bud) => {
     bud.awake = false;
     bud.open = 0;
@@ -1568,11 +1635,21 @@ function retryEndless() {
   jumpHeight = jumpSpeed = 0;
   $('overScreen').classList.add('hidden');
   setupLevel(level);
+  makeOrbs();
   play();
 }
 
 function updateEndless(dt) {
   if (!endless) return;
+  orbs.forEach((orb) => {
+    orb.mesh.rotation.y += dt * 2.5;
+    if (state !== 'playing' || !orb.mesh.visible || !near(orb.mesh.position, 1.6)) return;
+    orb.mesh.visible = false;
+    wake(orb.bud);
+    burst(fxGold, orb.mesh.position, 120, 7);
+    sound.sfx('flower');
+    addProgress(1);
+  });
   worlds.forEach((world) => {
     if (Math.abs(world.growth - world.shown) < 0.004) return;
     world.shown += (world.growth - world.shown) * Math.min(dt * 2, 1);
@@ -2176,7 +2253,10 @@ function animate() {
   if (state === 'playing') {
     timeLeft -= dt;
     updateStats();
-    if (timeLeft <= 0) gameOver('Time is up. The world stayed asleep.');
+    if (timeLeft <= 0) {
+      if (endless?.task === 'survive') addProgress(1);
+      else gameOver('Time is up. The world stayed asleep.');
+    }
   }
   updateEnemies(dt, time);
   const trap = traps.update(time, spirit.position, jumpHeight);

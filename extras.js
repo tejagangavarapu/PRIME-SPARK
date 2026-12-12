@@ -115,8 +115,90 @@ export function makeBridge(ax, az, bx, bz) {
   return g;
 }
 
-// ---------- Horned demon ----------
-export function makeMonster() {
+// ---------- Monsters: a different design for each level ----------
+export const MONSTER_NAMES = ['Horned Demon', 'Night Spider', 'Bat Wraith', 'Stone Golem', 'Watcher Eye'];
+// kind 0..4. Every design returns { group, tails }, and tails are the parts that wave.
+export function makeMonster(kind = 0) {
+  if (kind === 0) return makeDemon();
+  const group = new THREE.Group();
+  const body = new THREE.Group();
+  body.scale.setScalar(1.25);
+  group.add(body);
+  const glow = (c) => std(c, { emissive: c, emissiveIntensity: 4 });
+  const part = () => { const p = new THREE.Group(); body.add(p); return p; };
+  let tails;
+  if (kind === 1) { // spider
+    const skin = std(0x14101c, { emissive: 0x12051f }), eye = glow(0x8dff2a);
+    add(body, new THREE.IcosahedronGeometry(0.55, 1), skin, 0, -0.1, -0.35).scale.set(1, 0.8, 1.2);
+    add(body, new THREE.DodecahedronGeometry(0.36), skin, 0, -0.1, 0.35);
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 3; i++) add(body, new THREE.SphereGeometry(0.075 - i * 0.015, 8, 6), eye, s * (0.09 + i * 0.09), 0.02 + i * 0.07, 0.66 - i * 0.06);
+      add(body, new THREE.ConeGeometry(0.06, 0.34, 5), std(0xd8ffb0), s * 0.13, -0.36, 0.62).rotation.x = Math.PI;
+    }
+    tails = [];
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
+      const leg = part();
+      leg.position.set(s * 0.3, -0.05, 0.4 - i * 0.28);
+      leg.rotation.y = s * (i - 1.5) * 0.3;
+      add(leg, new THREE.CylinderGeometry(0.05, 0.07, 0.75, 5), skin, s * 0.3, 0.2, 0).rotation.z = -s * 1.0;
+      add(leg, new THREE.CylinderGeometry(0.015, 0.05, 1.1, 5), skin, s * 0.76, -0.14, 0).rotation.z = s * 0.3;
+      tails.push(leg);
+    }
+  } else if (kind === 2) { // bat
+    const skin = std(0x24102e, { emissive: 0x1c0630 }), wing = std(0x3a1450, { emissive: 0x25083a, side: THREE.DoubleSide }), eye = glow(0xc44dff);
+    add(body, new THREE.ConeGeometry(0.42, 1.5, 7), skin, 0, -0.25, 0).rotation.x = Math.PI;
+    add(body, new THREE.DodecahedronGeometry(0.34), skin, 0, 0.65, 0.05);
+    for (const s of [-1, 1]) {
+      add(body, new THREE.ConeGeometry(0.11, 0.6, 4), skin, s * 0.22, 1.1, 0);
+      add(body, new THREE.SphereGeometry(0.09, 8, 6), eye, s * 0.13, 0.68, 0.34).scale.y = 0.5;
+    }
+    tails = [-1, 1].map((s) => {
+      const w = part();
+      w.position.set(s * 0.25, 0.25, -0.1);
+      const shape = new THREE.Shape();
+      [[0, 0.25], [1.5, 0.75], [1.35, -0.1], [0.95, 0.05], [0.75, -0.5], [0.4, -0.2], [0, -0.45]].forEach(([px, py], i) => shape[i ? 'lineTo' : 'moveTo'](px * s, py));
+      add(w, new THREE.ShapeGeometry(shape), wing);
+      add(w, new THREE.CylinderGeometry(0.03, 0.05, 1.58, 5), skin, s * 0.75, 0.5, 0).rotation.z = -s * 1.25;
+      return w;
+    });
+  } else if (kind === 3) { // golem
+    const rock = std(0x4a4248), lava = glow(0xff7a12);
+    add(body, new THREE.DodecahedronGeometry(0.7), rock, 0, 0.1, 0).scale.set(1.2, 1, 0.85);
+    add(body, new THREE.BoxGeometry(0.5, 0.42, 0.45), rock, 0, 0.93, 0.1);
+    add(body, new THREE.BoxGeometry(0.34, 0.07, 0.05), lava, 0, 0.95, 0.34);
+    add(body, new THREE.OctahedronGeometry(0.24), lava, 0, 0.12, 0.62);
+    for (const s of [-1, 1]) {
+      add(body, new THREE.BoxGeometry(0.32, 0.55, 0.36), rock, s * 0.32, -0.72, 0);
+      add(body, new THREE.ConeGeometry(0.2, 0.65, 4), lava, s * 0.68, 0.85, -0.1).rotation.z = -s * 0.4;
+    }
+    tails = [-1, 1].map((s) => {
+      const arm = part();
+      arm.position.set(s * 0.82, 0.45, 0);
+      add(arm, new THREE.BoxGeometry(0.28, 0.75, 0.3), rock, s * 0.2, -0.35, 0);
+      add(arm, new THREE.DodecahedronGeometry(0.33), rock, s * 0.24, -0.95, 0.05);
+      return arm;
+    });
+  } else { // one giant eye with tentacles
+    const skin = std(0x0d2a30, { emissive: 0x04181c }), white = std(0xe8e0d0, { emissive: 0x332a20 }), iris = glow(0xff2a6a);
+    add(body, new THREE.IcosahedronGeometry(0.68, 1), skin, 0, 0.35, -0.12);
+    add(body, new THREE.SphereGeometry(0.45, 18, 14), white, 0, 0.35, 0.27);
+    add(body, new THREE.SphereGeometry(0.2, 14, 10), iris, 0, 0.35, 0.66).scale.z = 0.4;
+    add(body, new THREE.SphereGeometry(0.08, 8, 8), std(0x000000), 0, 0.35, 0.76).scale.set(0.5, 1.6, 0.4);
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      add(body, new THREE.ConeGeometry(0.09, 0.45, 5), skin, Math.cos(a) * 0.68, 0.35 + Math.sin(a) * 0.68, -0.1).rotation.z = a - Math.PI / 2;
+    }
+    tails = [0, 1, 2, 3, 4, 5].map((i) => {
+      const a = (i / 6) * Math.PI * 2, t = part();
+      t.position.set(Math.cos(a) * 0.35, -0.1, Math.sin(a) * 0.35 - 0.1);
+      add(t, new THREE.ConeGeometry(0.11, 1.1, 6), skin, 0, -0.55, 0).rotation.x = Math.PI;
+      return t;
+    });
+  }
+  return { group, tails };
+}
+
+function makeDemon() {
   const group = new THREE.Group();
   const body = new THREE.Group();
   body.scale.setScalar(1.25);

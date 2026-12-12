@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#061522" />
+    <title>PRIME SPARK</title>
+  </head>
+  <body>
+    <div id="app">
+      <div class="topbar">
+        <div class="brand">PRIME SPARK</div>
+        <div id="worldLabel" class="world-label">A WORLD WAITING TO AWAKEN</div>
+      </div>
+
+      <div class="stats">
+        <div id="levelName"></div>
+        <div id="timer"></div>
+        <div id="hearts"></div>
+      </div>
+
+      <canvas id="minimap"></canvas>
+
+      <div class="mission">
+        <span id="missionLabel" class="mission-label"></span>
+        <h2 id="missionTitle"></h2>
+        <p id="missionText"></p>
+        <div id="progress"></div>
+      </div>
+
+      <div class="bottom-ui">
+        <div class="controls">
+          <span>W A S D <small>MOVE</small></span>
+          <span>MOUSE <small>LOOK</small></span>
+          <span>SPACE <small>JUMP</small></span>
+          <span>SHIFT / R <small>RUN</small></span>
+          <span>E / CLICK <small>AWAKEN, STUN</small></span>
+          <span>CTRL <small>FREE MOUSE</small></span>
+          <span>M <small>MAP</small></span>
+          <span>J <small>PLAYER 2</small></span>
+          <span>K <small>DUEL</small></span>
+          <span>ESC <small>PAUSE</small></span>
+        </div>
+        <div id="message">A tiny spark is waiting for you...</div>
+      </div>
+
+      <button id="runButton">RUN: OFF (R)</button>
+      <button id="partnerButton">PLAYER 2: OFF (J)</button>
+      <button id="duelButton" style="display:none">DUEL: OFF (K)</button>
+      <div id="flash"></div>
+
+      <div id="introScreen">
+        <div class="bar"></div>
+        <div id="caption"></div>
+        <button id="skipButton">SKIP INTRO</button>
+        <div class="bar bottom"></div>
+      </div>
+
+      <div id="startScreen" class="screen hidden">
+        <h1>PRIME SPARK</h1>
+        <p>Every Universe Begins With Something Small.</p>
+        <p>3 levels. Beat the clock. Avoid the shadows.<br />Click the game to look with your mouse. ESC pauses.</p>
+        <button id="startButton">BEGIN</button>
+        <button id="endlessButton">ENDLESS WORLDS</button>
+      </div>
+
+      <div id="pauseScreen" class="screen hidden">
+        <h1>PAUSED</h1>
+        <button id="resumeButton">RESUME</button>
+        <button id="restartButton">RESTART</button>
+      </div>
+
+      <div id="levelScreen" class="screen hidden">
+        <h1 id="levelDone"></h1>
+        <p id="levelNext"></p>
+        <canvas class="globe"></canvas>
+        <p class="region"></p>
+        <button id="nextButton">NEXT LEVEL</button>
+      </div>
+
+      <div id="overScreen" class="screen over hidden">
+        <h1>GAME OVER</h1>
+        <p id="overReason"></p>
+        <button id="retryButton">RETRY LEVEL</button>
+        <button id="overRestartButton">START AGAIN</button>
+      </div>
+
+      <div id="endScreen" class="screen ending hidden">
+        <h1>A SMALL BEGINNING.<br />AN INFINITE WORLD.</h1>
+        <canvas class="globe"></canvas>
+        <p class="region"></p>
+        <button id="continueButton">ENDLESS WORLDS</button>
+        <button id="againButton">PLAY AGAIN</button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

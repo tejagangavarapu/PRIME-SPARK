@@ -1730,7 +1730,7 @@ function onClick(id, action) {
 }
 
 function reload(retryLevel) {
-  try { sessionStorage.setItem('sparkLevel', retryLevel); } catch {}
+  try { sessionStorage.setItem('sparkLevel', retryLevel); sessionStorage.setItem('sparkMenu', '1'); } catch {} // no opening film after a restart
   window.location.reload();
 }
 

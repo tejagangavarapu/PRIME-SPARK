@@ -189,7 +189,10 @@ function build() {
   const close = document.createElement('button');
   close.textContent = 'DONE';
   close.addEventListener('click', closeSettings);
-  buttons.append(reset, close);
+  const replay = document.createElement('button');
+  replay.textContent = 'TUTORIAL';
+  replay.addEventListener('click', () => { closeSettings(); window.dispatchEvent(new Event('replayTutorial')); });
+  buttons.append(replay, reset, close);
   panel.appendChild(buttons);
 
   overlay.addEventListener('pointerdown', (e) => { if (e.target === overlay) closeSettings(); });

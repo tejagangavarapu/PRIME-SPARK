@@ -144,3 +144,6 @@ body > canvas { position: fixed; inset: 0; display: block; z-index: 0; cursor: g
 
 #fear { position: fixed; inset: 0; opacity: 0; pointer-events: none; transition: opacity 0.2s;
   background: radial-gradient(ellipse at center, transparent 40%, #7a0014cc 100%); }
+
+/* Hide the game HUD while a menu is open */
+#app:has(.screen:not(.hidden)) :is(.stats, #minimap, .bottom-ui, #runButton) { display: none; }

@@ -1,8 +1,10 @@
 import './style.css';
 import { gradePass, makeLandscape, makeBridge, makeMonster, makeTraps, drawIcon, regionName, showGlobe, hologram, holoTime, playFilm, makeTree, makeRock, makePillar, lumpy } from './extras.js';
-import { createPartner } from './partner.js';
+import { createNet } from './net.js';
 import { settings, onSettings, openSettings } from './settings.js';
 import { sound } from './audio.js';
+import { setupTouch } from './touch.js';
+import { setupTutorial } from './tutorial.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -721,7 +723,6 @@ function drawMap() {
     if (enemy.group.visible) icon('\u{1F47F}', enemy.group.position, 38);
   });
 
-  if (partner.active) icon('p2', partner.pos, 34);
   map.save();
   map.translate(mapX(spirit.position.x), mapZ(spirit.position.z));
   map.rotate(Math.PI - facing);
@@ -1228,7 +1229,7 @@ function stunEnemies() {
     enemy.group.position.x += (dx / d) * 2.5;
     enemy.group.position.z += (dz / d) * 2.5;
     enemy.stun = 4;
-    sound.sfx('stun');
+    sound.sfx('enemyHit');
     burst(fxRed, enemy.group.position, 90, 6);
     hit = true;
   });
@@ -1650,7 +1651,7 @@ function toggleRun() {
 }
 
 const KEYMAP = { ArrowUp: 'KeyW', ArrowDown: 'KeyS', ArrowLeft: 'KeyA', ArrowRight: 'KeyD', w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD' };
-const keyCode = (event) => (partner.active && event.code.startsWith('Arrow') ? event.code : KEYMAP[event.code]) || KEYMAP[event.key?.toLowerCase()] || event.code;
+const keyCode = (event) => KEYMAP[event.code] || KEYMAP[event.key?.toLowerCase()] || event.code;
 
 window.addEventListener('keydown', (event) => {
   if (state === 'intro') return endIntro();
@@ -1689,21 +1690,33 @@ window.addEventListener('focus', () => { Object.keys(keys).forEach((k) => { keys
 window.addEventListener('blur', () => { Object.keys(keys).forEach((k) => { keys[k] = false; }); });
 
 // Free mouse look: click the game once, then just move the mouse
-renderer.domElement.addEventListener('pointerdown', () => {
+let lookId = null;
+let touchPrev = null;
+renderer.domElement.addEventListener('pointerdown', (event) => {
   dragging = true;
+  if (event.pointerType === 'touch') { lookId = event.pointerId; touchPrev = { x: event.clientX, y: event.clientY }; }
   if (state !== 'playing') return;
   if (mouseLocked()) pulse();
   else lockMouse();
 });
-window.addEventListener('pointerup', () => { dragging = false; });
+window.addEventListener('pointerup', (event) => {
+  if (event.pointerType !== 'touch' || event.pointerId === lookId) dragging = false;
+});
 document.addEventListener('pointerlockchange', () => {
   if (!mouseLocked() && !freeMouse && state === 'playing') pause();
 });
 window.addEventListener('pointermove', (event) => {
+  let moveX = event.movementX, moveY = event.movementY;
+  if (event.pointerType === 'touch') {
+    if (event.pointerId !== lookId) return;
+    moveX = touchPrev ? event.clientX - touchPrev.x : 0;
+    moveY = touchPrev ? event.clientY - touchPrev.y : 0;
+    touchPrev = { x: event.clientX, y: event.clientY };
+  }
   if (state !== 'playing' || !(mouseLocked() || dragging)) return;
   const sens = settings.camSens * (event.pointerType === 'touch' ? settings.touchSens : settings.mouseSens);
-  yaw -= event.movementX * 0.003 * sens;
-  pitch = THREE.MathUtils.clamp(pitch + event.movementY * 0.0025 * sens * (settings.invertY ? -1 : 1), 0.1, 1.1);
+  yaw -= moveX * 0.003 * sens;
+  pitch = THREE.MathUtils.clamp(pitch + moveY * 0.0025 * sens * (settings.invertY ? -1 : 1), 0.1, 1.1);
 });
 window.addEventListener('wheel', (event) => {
   zoom = THREE.MathUtils.clamp(zoom + event.deltaY * 0.01, 5, 16);
@@ -1934,11 +1947,9 @@ function applyShake(dt) {
 function updateCamera(dt, time) {
   if (state === 'menu') yaw = Math.sin(time * 0.2) * 0.25;
   if (finished) yaw += dt * 0.18;
-  const distance = finished ? 34 : zoom + (partner.active ? Math.min(Math.hypot(partner.x - spirit.position.x, partner.z - spirit.position.z) * 0.55, 14) : 0);
+  const distance = finished ? 34 : zoom;
   const tilt = finished ? 0.38 : pitch;
-  const focus = finished ? V(0, 3, -12) : partner.active
-    ? V((spirit.position.x + partner.x) / 2, 1.4 + jumpHeight * 0.4, (spirit.position.z + partner.z) / 2)
-    : V(spirit.position.x, 1.4 + jumpHeight * 0.4, spirit.position.z);
+  const focus = finished ? V(0, 3, -12) : V(spirit.position.x, 1.4 + jumpHeight * 0.4, spirit.position.z);
   const blend = 1 - Math.exp(-dt * (finished ? 1.2 : 30 - 26 * settings.smoothing));
 
   cameraGoal.set(
@@ -2070,50 +2081,12 @@ function updateWorld(dt, time) {
 // GAME LOOP
 // ============================================
 
-const partner = createPartner({
-  scene, spirit, enemies,
+const net = createNet({
+  scene,
   state: () => state,
-  yaw: () => yaw,
-  ground, blocked, solidAt,
-  say: (text) => showMessage(text),
-  cast: () => { pulseTime = 0; sound.sfx('bolt'); },
-  onHit: () => { shake = 0.4; flashColor('#ffffff'); sound.sfx('hit'); },
-  stun: (enemy) => { enemy.stun = 4; burst(fxRed, enemy.group.position, 90, 6); },
-  push: (dx, dz) => {
-    if (!blocked(spirit.position.x + dx, spirit.position.z)) spirit.position.x += dx;
-    if (!blocked(spirit.position.x, spirit.position.z + dz)) spirit.position.z += dz;
-  }
-});
-
-// ---------- Graphics quality (Low / Medium / High / Ultra) ----------
-const QUALITY = {
-  low: { pixel: 0.8, shadow: 0, bloom: false, grade: false },
-  medium: { pixel: 1, shadow: 1024, bloom: true, grade: true },
-  high: { pixel: 1.25, shadow: 2048, bloom: true, grade: true },
-  ultra: { pixel: 2, shadow: 4096, bloom: true, grade: true }
-};
-let appliedQuality = null;
-
-function applyGraphics() {
-  if (appliedQuality === settings.quality) return;
-  appliedQuality = settings.quality;
-  const q = QUALITY[settings.quality] || QUALITY.high;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, q.pixel));
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  composer.setPixelRatio(renderer.getPixelRatio());
-  composer.setSize(window.innerWidth, window.innerHeight);
-  sun.castShadow = q.shadow > 0;
-  if (q.shadow) {
-    sun.shadow.mapSize.set(q.shadow, q.shadow);
-    if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
-  }
-  bloom.enabled = q.bloom;
-  grade.enabled = q.grade;
-}
-
-onSettings(() => {
-  applyGraphics();
-  applyAudio();
+  level: () => level,
+  local: () => ({ x: spirit.position.x, y: spirit.position.y, z: spirit.position.z, r: model.rotation.y }),
+  say: (text) => showMessage(text)
 });
 
 const clock = new THREE.Clock();
@@ -2146,7 +2119,7 @@ try { backToMenu = !!sessionStorage.getItem('sparkMenu'); sessionStorage.removeI
 if (backToMenu) endIntro();
 else if (retry === 0) {
   filmOn = true;
-  playFilm(() => { filmOn = false; });
+  playFilm(() => { filmOn = false; }, () => sound.intro());
 }
 camera.position.set(0, 4.5, 14);
 if (retry > 0) endIntro();
@@ -2164,6 +2137,8 @@ function audioTick(dt) {
   const themeIndex = endless ? Math.max(themes.indexOf(endless.world.theme), 0) : -1;
   const springDistance = Math.hypot(spirit.position.x - spring.position.x, spirit.position.z - spring.position.z);
   const clamp01 = (v) => THREE.MathUtils.clamp(v, 0, 1);
+  const fear = document.getElementById('fear');
+  if (fear) fear.style.opacity = state === 'playing' ? clamp01(1 - nearest / 9) * (chasing > 0 ? 1 : 0.45) : 0;
   sound.update(dt, {
     state,
     theme: endless ? 3 + themeIndex : Math.min(level, 2),
@@ -2189,7 +2164,7 @@ function animate() {
   const { moving, running } = updatePlayer(dt, time);
   audioTick(dt);
   sound.footsteps(dt, state === 'playing' && moving && jumpHeight === 0, running);
-  partner.update(dt, time);
+  net.update(dt, time);
 
   if (state === 'playing') {
     timeLeft -= dt;
@@ -2251,3 +2226,6 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
   composer.setSize(window.innerWidth, window.innerHeight);
 });
+
+setupTouch();
+setupTutorial();

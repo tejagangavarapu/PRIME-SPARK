@@ -122,7 +122,7 @@ export function makeMonster() {
   body.scale.setScalar(1.25);
   group.add(body);
   const flesh = std(0x1a0d12, { emissive: 0x16030a }), bone = std(0xb9a98c);
-  const ember = std(0xff3b1f, { emissive: 0xff2200, emissiveIntensity: 3 });
+  const ember = std(0xff3b1f, { emissive: 0xff2200, emissiveIntensity: 5 });
   const cone = (r, h, mat, x, y, z, rx = 0, rz = 0) => {
     const m = add(body, new THREE.ConeGeometry(r, h, 6), mat, x, y, z);
     m.rotation.set(rx, 0, rz);
@@ -132,8 +132,10 @@ export function makeMonster() {
   add(body, new THREE.OctahedronGeometry(0.17), ember, 0, -0.05, 0.52);
   add(body, new THREE.DodecahedronGeometry(0.34), flesh, 0, 0.6, 0.28);
   add(body, new THREE.BoxGeometry(0.38, 0.12, 0.26), flesh, 0, 0.32, 0.48).rotation.x = 0.35;
+  add(body, new THREE.BoxGeometry(0.3, 0.05, 0.05), ember, 0, 0.42, 0.62);
+  for (let i = -2; i <= 2; i++) add(body, new THREE.ConeGeometry(0.02, 0.09, 4), bone, i * 0.06, 0.46, 0.62);
   for (const s of [-1, 1]) {
-    add(body, new THREE.SphereGeometry(0.07, 8, 6), ember, s * 0.13, 0.66, 0.57).scale.y = 0.45;
+    add(body, new THREE.SphereGeometry(0.1, 8, 6), ember, s * 0.13, 0.66, 0.57).scale.y = 0.45;
     cone(0.13, 0.55, bone, s * 0.34, 0.95, 0.2, 0, -s * 0.7);
     cone(0.07, 0.45, bone, s * 0.54, 1.28, 0.2, 0, s * 0.15);
     cone(0.22, 0.6, bone, s * 0.72, 0.45, 0, 0, -s * 0.9);
@@ -408,9 +410,9 @@ export function makeTree(bark, leaf, s = 1) {
 }
 
 // ---------- Rival fighter (hologram, orange) ----------
-export function makeRival() {
+export function makeRival(color = 0xffa86a) {
   const group = new THREE.Group();
-  const body = hologram(0xffa86a, 0.6), core = hologram(0xffffff, 1.5);
+  const body = hologram(color, 0.6), core = hologram(0xffffff, 1.5);
   const hips = new THREE.Group();
   hips.position.y = 0.95;
   group.add(hips);
@@ -439,7 +441,7 @@ export function makeRival() {
 }
 
 // ---------- Futuristic opening film (2D canvas) ----------
-export function playFilm(onDone) {
+export function playFilm(onDone, onStart) {
   const c = document.createElement('canvas');
   Object.assign(c.style, { position: 'fixed', inset: 0, width: '100%', height: '100%', zIndex: 50, background: '#000', cursor: 'pointer' });
   document.body.appendChild(c);
@@ -447,11 +449,12 @@ export function playFilm(onDone) {
   c.width = innerWidth * dpr; c.height = innerHeight * dpr;
   const ps = Array.from({ length: 700 }, () => ({ a: rand(0, 6.283), r: rand(0.5, 1.4), s: rand(0.4, 1), h: Math.random() }));
   const DUR = 10, clamp = (x) => Math.min(Math.max(x, 0), 1), seg = (t, a, b) => clamp((t - a) / (b - a)), ease = (x) => x * x * (3 - 2 * x);
-  let t0 = null, done = false;
-  const finish = () => { if (done) return; done = true; removeEventListener('keydown', skip, true); c.remove(); onDone(); };
-  const skip = (e) => { e.stopImmediatePropagation(); finish(); };
+  let t0 = null, done = false, armed = false, stopSound = null;
+  const finish = () => { if (done) return; done = true; stopSound?.(); removeEventListener('keydown', skip, true); c.remove(); onDone(); };
+  const begin = () => { armed = true; t0 = null; stopSound = onStart?.() || null; }; // the first click starts picture AND sound
+  const skip = (e) => { e.stopImmediatePropagation(); if (armed) finish(); else begin(); };
   addEventListener('keydown', skip, true);
-  c.addEventListener('pointerdown', finish);
+  c.addEventListener('pointerdown', () => (armed ? finish() : begin()));
   const body = (tt) => tt < 0.13 ? [[0, 0.052 * Math.sqrt(Math.max(0, 1 - ((tt - 0.065) / 0.065) ** 2))]]
     : tt < 0.17 ? [[0, 0.025]]
     : tt < 0.5 ? [[0, 0.14 - 0.065 * ease((tt - 0.17) / 0.33)], ...(tt > 0.19 && tt < 0.47 ? [[-0.19, 0.022], [0.19, 0.022]] : [])]
@@ -459,6 +462,16 @@ export function playFilm(onDone) {
   function frame(now) {
     if (done) return;
     requestAnimationFrame(frame);
+    if (!armed) {
+      g.fillStyle = '#020810';
+      g.fillRect(0, 0, c.width, c.height);
+      g.fillStyle = `rgba(140,230,255,${0.5 + 0.4 * Math.sin(now / 300)})`;
+      g.font = `700 ${Math.min(c.width, c.height) * 0.03}px Inter, sans-serif`;
+      g.textAlign = 'center';
+      g.fillText('CLICK OR PRESS ANY KEY TO START', c.width / 2, c.height / 2);
+      g.textAlign = 'left';
+      return;
+    }
     t0 ??= now;
     const t = (now - t0) / 1000;
     if (t > DUR) return finish();
